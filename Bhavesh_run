@@ -4,9 +4,31 @@ set -e
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 cd "$SCRIPT_DIR"
 ln -sf "$SCRIPT_DIR/Bhavesh_run" /usr/local/bin/Bhavesh_run 2>/dev/null || true
+ln -sf "$SCRIPT_DIR/Bhavesh_run" /usr/bin/Bhavesh_run 2>/dev/null || true
 
 echo "=== [1/4] Setting up Python Environment ==="
-[ ! -d ".venv" ] && python3 -m venv .venv
+PYTHON_BIN=""
+for candidate in python3.12 python3.11 python3; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+        PYTHON_BIN="$candidate"
+        break
+    fi
+done
+
+if [ "$PYTHON_BIN" = "python3" ] && command -v dnf >/dev/null 2>&1; then
+    if ! python3 -c 'import sys; exit(0 if sys.version_info >= (3, 11) else 1)'; then
+        dnf install -y python3.11 python3.11-pip >/dev/null 2>&1 || true
+        command -v python3.11 >/dev/null 2>&1 && PYTHON_BIN="python3.11"
+    fi
+fi
+
+if [ -d ".venv" ]; then
+    if ! .venv/bin/python -c 'import sys; exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+        rm -rf .venv
+    fi
+fi
+
+[ ! -d ".venv" ] && "$PYTHON_BIN" -m venv .venv
 source .venv/bin/activate
 pip install --quiet --upgrade pip
 pip install --quiet -r requirements.txt
