@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -e
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+cd "$SCRIPT_DIR"
+ln -sf "$SCRIPT_DIR/Bhavesh_run" /usr/local/bin/Bhavesh_run 2>/dev/null || true
+
+echo "=== [1/4] Setting up Python Environment ==="
+[ ! -d ".venv" ] && python3 -m venv .venv
+source .venv/bin/activate
+pip install --quiet --upgrade pip
+pip install --quiet -r requirements.txt
+
+echo "=== [2/4] Loading .env Tokens ==="
+if [ ! -f ".env" ]; then
+    [ -f ".env.example" ] && cp .env.example .env
+    echo "ALERT: .env file madhe tokens taka ani parat Bhavesh_run run kara."
+    exit 1
+fi
+set -a; source .env; set +a
+
+echo "=== [3/4] Starting Docker & Ollama ==="
+systemctl start docker 2>/dev/null || true
+if command -v ollama >/dev/null 2>&1 && ! pgrep -x "ollama" >/dev/null; then
+    nohup ollama serve > /tmp/ollama.log 2>&1 &
+    sleep 3
+fi
+
+echo "=== [4/4] Starting AI K8s Assistant ==="
+pkill -9 -f streamlit 2>/dev/null || true
+sleep 1
+exec streamlit run frontend/app.py --server.port 8501 --server.address 0.0.0.0

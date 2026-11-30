@@ -1,0 +1,10 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+workspaces/
+cloned_repos/
+temp_repos/
